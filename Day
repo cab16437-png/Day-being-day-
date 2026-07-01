@@ -1,0 +1,149 @@
+import streamlit as st
+import time
+import json
+import os
+import random
+from datetime import datetime
+
+st.set_page_config(page_title="My Day 🌸", page_icon="🌸", layout="centered")
+
+pink_palette = ["#FFE4EC", "#FFD6E7", "#FFC2D4", "#FFB3C6", "#FF8FAB"]
+accent_color = random.choice(pink_palette)
+
+quotes = [
+    "you got this 🎀",
+    "one page at a time 🍓",
+    "soft work, big results 🌸",
+    "study like a princess, shine like one ✏️",
+    "today is your day ☕"
+]
+today_quote = random.choice(quotes)
+
+st.markdown(f"""
+<style>
+.main {{background-color: #FFF5F8;}}
+    h1, h2, h3 {{color: #B76E79; font-family: 'Georgia', serif;}}
+.stButton>button {{
+    background-color: {accent_color};
+    color: #7A4A52;
+    border-radius: 16px;
+    border: none;
+    font-weight: 600;
+  }}
+.stButton>button:hover {{background-color: #FFC2D4;}}
+.stTextInput>div>div>input,.stTextArea>div>div>textarea {{
+    border-radius: 12px;
+    border: 1.5px solid #FFD6E7;
+    background-color: #FFFFFF;
+  }}
+.doodle {{font-size: 26px; text-align: center; opacity: 0.7;}}
+.big-timer {{font-size: 64px; text-align: center; font-weight: 800; color: #B76E79; letter-spacing: 2px;}}
+.card {{
+    background-color: #FFFFFF;
+    padding: 18px;
+    border-radius: 20px;
+    border: 1.5px solid #FFD6E7;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px #FFD6E7;
+  }}
+.quote {{text-align: center; font-size: 16px; color: #B76E79; font-style: italic; margin-bottom: 8px;}}
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown('<div class="doodle">🌸 🎀 🍓 ✏️ ☕ 📓</div>', unsafe_allow_html=True)
+st.title("My Day")
+st.markdown(f'<div class="quote">{today_quote}</div>', unsafe_allow_html=True)
+st.caption(f"{datetime.now().strftime('%A, %d %b')} 🌸")
+
+DATA_FILE = "my_day.json"
+
+def load_data():
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r") as f:
+            return json.load(f)
+    return {"tasks": [], "notes": "", "study_seconds": 0}
+
+def save_data():
+    with open(DATA_FILE, "w") as f:
+        json.dump({"tasks": st.session_state.tasks, "notes": st.session_state.notes,
+                   "study_seconds": st.session_state.study_seconds}, f)
+
+if 'tasks' not in st.session_state:
+    data = load_data()
+    st.session_state.tasks = data["tasks"]
+    st.session_state.notes = data["notes"]
+    st.session_state.study_seconds = data["study_seconds"]
+
+st.markdown('<div class="card">', unsafe_allow_html=True)
+st.header("🗓️ Planner")
+col1, col2 = st.columns(2)
+with col1:
+    task = st.text_input("Activity 🎀", placeholder="Read Physics")
+with col2:
+    time_slot = st.text_input("Time 🍓", placeholder="6:00 PM")
+if st.button("Add Task"):
+    if task and time_slot:
+        st.session_state.tasks.append({"time": time_slot, "task": task, "done": False})
+        save_data()
+        st.rerun()
+total = len(st.session_state.tasks)
+done = sum(1 for t in st.session_state.tasks if t["done"])
+if total > 0:
+    st.progress(done / total, text=f"{done}/{total} tasks done 🎀")
+else:
+    st.caption("Add tasks to see progress 🍓")
+for i, t in enumerate(st.session_state.tasks):
+    cols = st.columns([0.1, 0.75, 0.15])
+    with cols[0]:
+        st.session_state.tasks[i]["done"] = st.checkbox("", value=t["done"], key=f"cb_{i}")
+    with cols[1]:
+        txt = f"**{t['time']}** → {t['task']}"
+        if t["done"]: txt = f"~~{txt}~~ 🌸"
+        st.markdown(txt)
+    with cols[2]:
+        if st.button("🗑️", key=f"del_{i}"):
+            st.session_state.tasks.pop(i)
+            save_data()
+            st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
+
+st.markdown('<div class="card">', unsafe_allow_html=True)
+st.header("⏱️ Study Time")
+if 'sw_start' not in st.session_state:
+    st.session_state.sw_start = None
+if st.session_state.sw_start:
+    current_elapsed = st.session_state.study_seconds + (time.time() - st.session_state.sw_start)
+else:
+    current_elapsed = st.session_state.study_seconds
+hrs, rem = divmod(int(current_elapsed), 3600)
+mins, secs = divmod(rem, 60)
+st.markdown(f'<div class="big-timer">{hrs:02d}:{mins:02d}:{secs:02d}</div>', unsafe_allow_html=True)
+col1, col2, col3 = st.columns(3)
+with col1:
+    if st.button("Start 🌸"):
+        if not st.session_state.sw_start:
+            st.session_state.sw_start = time.time()
+with col2:
+    if st.button("Stop 🍓"):
+        if st.session_state.sw_start:
+            st.session_state.study_seconds += time.time() - st.session_state.sw_start
+            st.session_state.sw_start = None
+            save_data()
+with col3:
+    if st.button("Reset Day 🎀"):
+        st.session_state.sw_start = None
+        st.session_state.study_seconds = 0
+        st.session_state.tasks = []
+        save_data()
+        st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
+
+st.markdown('<div class="card">', unsafe_allow_html=True)
+st.header("✏️ Notes")
+st.session_state.notes = st.text_area("Brain dump here... 🌸", value=st.session_state.notes, height=140)
+if st.button("Save All 💾"):
+    save_data()
+    st.success("Saved! 🌸")
+st.markdown('</div>', unsafe_allow_html=True)
+
+st.markdown('<div class="doodle">🌸 soft days, strong focus 🎀</div>', unsafe_allow_html=True)
